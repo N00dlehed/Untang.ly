@@ -212,3 +212,24 @@ export function removeTag(state: GardenState, tagId: NodeId): GardenState {
 export function setCosmetics(state: GardenState, patch: Partial<Cosmetics>): GardenState {
   return { ...state, cosmetics: { ...state.cosmetics, ...patch } };
 }
+
+/**
+ * Applied to an incoming realtime snapshot before it replaces local state.
+ * Sync here is last-write-wins at the row level, which is fine for two
+ * people — but a stray remote snapshot landing mid-keystroke would still
+ * yank text out from under whoever's typing. So the one field actually
+ * vulnerable to that (the node's text, edited character by character in
+ * the open sheet) is preserved from local state; everything else adopts
+ * the incoming version outright. Not a merge, just a narrow guard.
+ */
+export function preserveLocalEdit(incoming: GardenState, local: GardenState, editingNodeId: NodeId | null): GardenState {
+  if (!editingNodeId) return incoming;
+  const localRoot = getActiveRoot(local);
+  const incomingRoot = incoming.trees[incoming.rootId];
+  if (!localRoot || !incomingRoot) return incoming;
+  const localNode = findNode(localRoot, editingNodeId)?.node;
+  if (!localNode) return incoming;
+  const merged = mapTree(incomingRoot, editingNodeId, (n) => ({ ...n, text: localNode.text }));
+  if (merged === incomingRoot) return incoming;
+  return { ...incoming, trees: { ...incoming.trees, [merged.id]: merged } };
+}

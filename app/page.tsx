@@ -1,5 +1,5 @@
-import { App } from "@/components/App";
+import { CreateTree } from "@/components/Setup/CreateTree";
 
 export default function Page() {
-  return <App />;
+  return <CreateTree />;
 }

@@ -2,10 +2,17 @@
 
 import { useState } from "react";
 
-export function SetupScreen({ onPlant }: { onPlant: (text: string) => void }) {
+interface SetupScreenProps {
+  onPlant: (text: string) => void;
+  pending?: boolean;
+  error?: string | null;
+}
+
+export function SetupScreen({ onPlant, pending, error }: SetupScreenProps) {
   const [value, setValue] = useState("");
 
   function plant() {
+    if (pending) return;
     const v = value.trim();
     if (!v) return;
     onPlant(v);
@@ -26,14 +33,16 @@ export function SetupScreen({ onPlant }: { onPlant: (text: string) => void }) {
         autoComplete="off"
         autoFocus
         value={value}
+        disabled={pending}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter") plant();
         }}
       />
-      <button className="btn btn-primary" onClick={plant}>
-        Plant it
+      <button className="btn btn-primary" onClick={plant} disabled={pending}>
+        {pending ? "Planting…" : "Plant it"}
       </button>
+      {error && <div className="hint" style={{ color: "var(--danger)" }}>{error}</div>}
     </div>
   );
 }
