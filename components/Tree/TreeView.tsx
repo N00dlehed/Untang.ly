@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo } from "react";
-import { computeLayout } from "@/lib/layout";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { computeLayout, Layout } from "@/lib/layout";
 import { Cosmetics, NodeId, Tag, TreeNode } from "@/lib/model";
 import { usePanZoom } from "./usePanZoom";
 import { Pot } from "./Pot";
@@ -9,6 +9,7 @@ import { Plaque } from "./Plaque";
 import { LeafVisual } from "./LeafVisual";
 import { JointVisual } from "./JointVisual";
 import { Edge } from "./Edge";
+import { SceneBackdrop } from "./SceneBackdrop";
 
 interface TreeViewProps {
   root: TreeNode;
@@ -16,6 +17,16 @@ interface TreeViewProps {
   cosmetics: Cosmetics;
   onTapNode: (id: NodeId) => void;
 }
+
+/** A just-pruned leaf, kept on screen briefly so it can drift and fade instead of snapping away. */
+interface GhostLeaf {
+  key: string;
+  x: number;
+  y: number;
+  node: TreeNode;
+}
+
+const GHOST_LIFE_MS = 1000;
 
 export function TreeView({ root, tags, cosmetics, onTapNode }: TreeViewProps) {
   const { view, stageRef, svgRef, resetView, zoomIn, zoomOut } = usePanZoom(onTapNode);
@@ -26,6 +37,31 @@ export function TreeView({ root, tags, cosmetics, onTapNode }: TreeViewProps) {
     resetView();
   }, [root.id]); // recenter whenever a different tree is mounted (new plant / start over)
 
+  // Purely presentational exit animation: leaves that vanished from the layout
+  // are re-rendered as short-lived ghosts at their LAST computed position.
+  // The position lives on the wrapper; the drift/fade animates a nested child,
+  // so it can never override layout positioning.
+  const prevLayoutRef = useRef<Layout | null>(null);
+  const [ghosts, setGhosts] = useState<GhostLeaf[]>([]);
+  useEffect(() => {
+    const prev = prevLayoutRef.current;
+    prevLayoutRef.current = layout;
+    if (!prev) return;
+    const gone: GhostLeaf[] = [];
+    for (const [id, p] of prev) {
+      if (p.isLeaf && !layout.has(id)) {
+        gone.push({ key: id + ":" + Date.now(), x: p.x, y: p.y, node: p.node });
+      }
+    }
+    if (gone.length === 0) return;
+    setGhosts((g) => [...g, ...gone]);
+    const keys = new Set(gone.map((g) => g.key));
+    const timer = setTimeout(() => {
+      setGhosts((g) => g.filter((gh) => !keys.has(gh.key)));
+    }, GHOST_LIFE_MS);
+    return () => clearTimeout(timer);
+  }, [layout]);
+
   const handleZoomReset = useCallback(() => resetView(), [resetView]);
 
   const entries = Array.from(layout.entries());
@@ -34,6 +70,7 @@ export function TreeView({ root, tags, cosmetics, onTapNode }: TreeViewProps) {
     <div id="treeStage" ref={stageRef}>
       <svg id="treeSvg" ref={svgRef} viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet">
         <g style={{ transform: `translate(${view.tx}px,${view.ty}px) scale(${view.scale})` }}>
+          <SceneBackdrop />
           <Pot style={cosmetics.pot} />
           <g>
             {entries.map(([id, p]) => {
@@ -42,6 +79,21 @@ export function TreeView({ root, tags, cosmetics, onTapNode }: TreeViewProps) {
               if (!parent) return null;
               return <Edge key={id} id={id} parent={parent} child={p} depth={p.depth} />;
             })}
+          </g>
+          <g>
+            {ghosts.map((gh) => (
+              <g key={gh.key} style={{ transform: `translate(${gh.x}px,${gh.y}px)`, pointerEvents: "none" }}>
+                <g className="leaf-ghost">
+                  <LeafVisual
+                    id={gh.node.id}
+                    actionable={gh.node.actionable}
+                    tagIds={gh.node.tags}
+                    tags={tags}
+                    season={cosmetics.season}
+                  />
+                </g>
+              </g>
+            ))}
           </g>
           <g>
             {entries.map(([id, p]) => {

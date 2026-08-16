@@ -71,7 +71,8 @@ export function usePanZoom(onTap: (nodeId: string) => void) {
 
   const resetView = useCallback(() => {
     const r = syncViewBox();
-    setView({ scale: 1, tx: r.width / 2, ty: r.height * 0.8 });
+    // frames the origin so the pot and its nameplate below it stay on screen
+    setView({ scale: 1, tx: r.width / 2, ty: r.height * 0.7 });
   }, [syncViewBox]);
 
   const zoomAt = useCallback((screenX: number, screenY: number, newScale: number) => {

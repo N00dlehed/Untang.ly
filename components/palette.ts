@@ -1,9 +1,14 @@
 import { PotStyle, Season } from "@/lib/model";
 
-export const SEASONS: Record<Season, { label: string; leaves: string[] }> = {
-  spring: { label: "Spring", leaves: ["#9dc17d", "#b7d38f", "#7fa864"] },
-  summer: { label: "Summer", leaves: ["#5f8a52", "#4c7442", "#6f9a5c"] },
-  autumn: { label: "Autumn", leaves: ["#c98a4b", "#b56a3a", "#d9a24f"] },
+/**
+ * Canopy palettes, ordered deep → mid → light so the layered clumps read as
+ * shadow, body, and catch-light. `sprinkle` is an optional soft accent dotted
+ * sparsely through the canopy (spring blossom petals, autumn ember flecks).
+ */
+export const SEASONS: Record<Season, { label: string; leaves: [string, string, string]; sprinkle?: string }> = {
+  spring: { label: "Spring", leaves: ["#57804a", "#7aa763", "#a3c684"], sprinkle: "#e8bcc6" },
+  summer: { label: "Summer", leaves: ["#33573a", "#4f7d49", "#729d5d"] },
+  autumn: { label: "Autumn", leaves: ["#8f5630", "#b57d3f", "#d3a355"], sprinkle: "#c26a3d" },
 };
 
 export const POTS: Record<PotStyle, { label: string }> = {
@@ -11,4 +16,5 @@ export const POTS: Record<PotStyle, { label: string }> = {
   ceramic: { label: "Glazed" },
 };
 
-export const TAG_SWATCHES = ["#7fa168", "#d98fa0", "#c2825a", "#7d8fae", "#c9a24a", "#9b7aa0"];
+/** Gentle, low-saturation accents — garden tones, nothing that reads as an alarm. */
+export const TAG_SWATCHES = ["#87a075", "#c9a0ab", "#b98d68", "#8b9bb4", "#c0a468", "#a591ab"];

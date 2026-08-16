@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ActionableItem, NodeId, Tag } from "@/lib/model";
+import { Sprout } from "../Sprout";
 
 interface DoNowListProps {
   items: ActionableItem[];
@@ -14,13 +15,14 @@ export function DoNowList({ items, tags, onFinish }: DoNowListProps) {
 
   function handleCheck(id: NodeId) {
     setLeavingIds((prev) => new Set(prev).add(id));
-    setTimeout(() => onFinish(id), 340);
+    setTimeout(() => onFinish(id), 580);
   }
 
   if (items.length === 0) {
     return (
       <div id="view-do">
         <div className="empty">
+          <Sprout className="sprout" />
           <div className="big">Nothing in bloom yet</div>
           <div className="small">
             In the bonsai, tap any leaf small enough to just&nbsp;do and mark it &ldquo;do-able now.&rdquo; It
@@ -38,7 +40,13 @@ export function DoNowList({ items, tags, onFinish }: DoNowListProps) {
         const itemTags = it.tags.map((tid) => tags.find((t) => t.id === tid)).filter((t): t is Tag => !!t);
         return (
           <div key={it.id} className={"do-item" + (leavingIds.has(it.id) ? " leaving" : "")}>
-            <div className="do-check" onClick={() => handleCheck(it.id)} />
+            <button
+              className="do-check"
+              aria-label={`Mark "${it.text}" finished`}
+              onClick={() => handleCheck(it.id)}
+            >
+              ✓
+            </button>
             <div style={{ flex: 1 }}>
               <div className="do-label">{it.text}</div>
               {trail && <div className="do-path">{trail}</div>}
