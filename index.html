@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Untangle</title>
+<style>
+  :root {
+    --ink: #1a1f1c;
+    --paper: #f6f4ee;
+    --moss: #3f6b52;
+    --moss-lo: #5f8a72;
+    --thread: #c9c2b2;
+    --thread-lo: #e2ddd1;
+    --clay: #c56b4a;
+    --gold: #d4a94a;
+    --done: #9aa89c;
+    --shadow: rgba(26,31,28,0.10);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overscroll-behavior: none;
+  }
+  body { display: flex; flex-direction: column; }
+
+  header {
+    padding: 14px 18px 12px;
+    border-bottom: 1px solid var(--thread-lo);
+    display: flex; align-items: baseline; gap: 10px;
+    flex-shrink: 0;
+  }
+  header h1 {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 21px; font-weight: 600; margin: 0;
+    letter-spacing: -0.01em;
+  }
+  header .sub {
+    font-size: 12px; color: var(--moss); letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .tabs {
+    display: flex; gap: 4px; padding: 10px 14px 0;
+    flex-shrink: 0;
+  }
+  .tab {
+    flex: 1; text-align: center; padding: 9px 0 11px;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.02em;
+    border: none; background: none; color: var(--done);
+    border-bottom: 2px solid transparent; cursor: pointer;
+    font-family: inherit;
+  }
+  .tab.active { color: var(--ink); border-bottom-color: var(--moss); }
+  .tab .count {
+    display: inline-block; min-width: 18px; margin-left: 5px;
+    font-size: 11px; padding: 1px 5px; border-radius: 9px;
+    background: var(--thread-lo); color: var(--moss);
+    vertical-align: middle;
+  }
+
+  main { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .view { padding: 10px 14px 120px; display: none; }
+  .view.active { display: block; }
+
+  /* ---- root goal setup ---- */
+  .setup {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; text-align: center;
+    min-height: 60vh; padding: 24px; gap: 18px;
+  }
+  .setup .lead {
+    font-family: Georgia, serif; font-size: 22px; line-height: 1.35;
+    max-width: 300px;
+  }
+  .setup .hint { font-size: 14px; color: var(--moss); max-width: 280px; line-height: 1.5; }
+
+  /* ---- tree nodes ---- */
+  .node { position: relative; }
+  .node-row {
+    display: flex; align-items: flex-start; gap: 9px;
+    padding: 11px 12px; margin: 5px 0;
+    background: #fff; border: 1px solid var(--thread-lo);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px var(--shadow);
+    transition: background .15s, opacity .2s, border-color .15s;
+  }
+  .node-row.root {
+    background: var(--moss); border-color: var(--moss);
+    box-shadow: 0 2px 10px rgba(63,107,82,0.28);
+  }
+  .node-row.root .label { color: #fff; font-weight: 700; font-size: 17px; }
+  .node-row.root .label .q { color: rgba(255,255,255,0.7); }
+  .node-row.actionable { border-color: var(--gold); border-left-width: 4px; }
+  .node-row.done { opacity: 0.5; }
+  .node-row.done .label { text-decoration: line-through; text-decoration-color: var(--done); }
+
+  .twist {
+    flex-shrink: 0; width: 22px; height: 22px; margin-top: 1px;
+    display: flex; align-items: center; justify-content: center;
+    border-radius: 6px; cursor: pointer; color: var(--moss);
+    font-size: 11px; transition: transform .18s;
+  }
+  .twist.collapsed { transform: rotate(-90deg); }
+  .twist.leaf { visibility: hidden; }
+  .root .twist { color: rgba(255,255,255,0.85); }
+
+  .check {
+    flex-shrink: 0; width: 21px; height: 21px; margin-top: 1px;
+    border-radius: 6px; border: 2px solid var(--thread);
+    cursor: pointer; position: relative; background: #fff;
+  }
+  .node-row.actionable .check { border-color: var(--gold); }
+  .node-row.done .check { background: var(--moss); border-color: var(--moss); }
+  .node-row.done .check::after {
+    content: ""; position: absolute; left: 6px; top: 2px;
+    width: 4px; height: 9px; border: solid #fff;
+    border-width: 0 2px 2px 0; transform: rotate(45deg);
+  }
+
+  .label {
+    flex: 1; font-size: 15px; line-height: 1.4; padding-top: 1px;
+    word-break: break-word; cursor: text;
+  }
+  .label .q { color: var(--moss-lo); font-size: 12px; display: block; margin-bottom: 2px; letter-spacing: 0.02em; }
+
+  .node-actions {
+    display: flex; gap: 6px; margin-top: 2px; flex-shrink: 0;
+  }
+  .mini {
+    border: none; background: none; cursor: pointer; padding: 4px;
+    font-size: 15px; line-height: 1; opacity: 0.55; color: inherit;
+    font-family: inherit;
+  }
+  .root .mini { color: #fff; opacity: 0.8; }
+  .mini:active { opacity: 1; }
+
+  .children {
+    margin-left: 16px; padding-left: 12px;
+    border-left: 2px solid var(--thread-lo);
+  }
+  .children.collapsed { display: none; }
+
+  .add-blocker {
+    display: flex; align-items: center; gap: 7px;
+    margin: 4px 0 8px; padding: 9px 12px;
+    border: 1.5px dashed var(--thread); border-radius: 11px;
+    color: var(--moss); font-size: 13.5px; cursor: pointer;
+    background: rgba(255,255,255,0.4); font-weight: 500;
+  }
+  .add-blocker:active { background: #fff; }
+  .add-blocker .plus { font-size: 16px; line-height: 1; }
+
+  /* editing input */
+  .edit-input {
+    flex: 1; font-family: inherit; font-size: 15px; line-height: 1.4;
+    border: none; background: transparent; outline: none;
+    color: inherit; padding: 0; width: 100%; resize: none;
+  }
+  .root .edit-input { color: #fff; }
+
+  /* ---- do list ---- */
+  .do-item {
+    display: flex; align-items: flex-start; gap: 11px;
+    padding: 14px; margin: 8px 0; background: #fff;
+    border: 1px solid var(--thread-lo); border-left: 4px solid var(--gold);
+    border-radius: 12px; box-shadow: 0 1px 2px var(--shadow);
+  }
+  .do-item.done { opacity: 0.5; }
+  .do-item.done .do-label { text-decoration: line-through; }
+  .do-label { flex: 1; font-size: 15.5px; line-height: 1.4; }
+  .do-path { font-size: 11.5px; color: var(--moss-lo); margin-top: 4px; letter-spacing: 0.01em; }
+
+  .empty {
+    text-align: center; padding: 50px 30px; color: var(--done);
+  }
+  .empty .big { font-family: Georgia, serif; font-size: 18px; color: var(--moss); margin-bottom: 8px; }
+  .empty .small { font-size: 14px; line-height: 1.5; }
+
+  /* buttons */
+  .btn {
+    font-family: inherit; font-size: 15px; font-weight: 600;
+    padding: 13px 22px; border-radius: 12px; border: none;
+    cursor: pointer; letter-spacing: 0.01em;
+  }
+  .btn-primary { background: var(--moss); color: #fff; box-shadow: 0 2px 8px rgba(63,107,82,0.3); }
+  .btn-primary:active { background: #345a45; }
+  .setup .field {
+    width: 100%; max-width: 320px; font-family: Georgia, serif;
+    font-size: 18px; text-align: center; padding: 14px;
+    border: 1px solid var(--thread); border-radius: 12px;
+    background: #fff; outline: none; color: var(--ink);
+  }
+  .setup .field:focus { border-color: var(--moss); }
+
+  footer {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(transparent, var(--paper) 22%);
+    display: flex; gap: 8px; align-items: center;
+    font-size: 11.5px; color: var(--done);
+  }
+  footer .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); flex-shrink: 0; }
+  footer .reset { margin-left: auto; background: none; border: none; color: var(--done); font-size: 12px; cursor: pointer; font-family: inherit; text-decoration: underline; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Untangle</h1>
+    <span class="sub">one knot at a time</span>
+  </header>
+
+  <div class="tabs" id="tabs" style="display:none">
+    <button class="tab active" data-view="tree">The tree</button>
+    <button class="tab" data-view="do">Do now <span class="count" id="doCount">0</span></button>
+  </div>
+
+  <main>
+    <div class="view active" id="view-tree"></div>
+    <div class="view" id="view-do"></div>
+  </main>
+
+  <footer id="footer" style="display:none">
+    <span class="sync-dot"></span>
+    <span id="syncNote">saved on this device</span>
+    <button class="reset" id="resetBtn">start over</button>
+  </footer>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- state ----------
+  var STORE_KEY = "untangle.tree.v1";
+  var root = null;      // { id, text, done, actionable, collapsed, children:[] }
+  var editing = null;   // id currently being edited
+
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  function makeNode(text) {
+    return { id: uid(), text: text || "", done: false, actionable: false, collapsed: false, children: [] };
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE_KEY);
+      if (raw) root = JSON.parse(raw);
+    } catch (e) { root = null; }
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(root)); } catch (e) {}
+  }
+
+  // find node + parent
+  function find(id, node, parent) {
+    node = node || root;
+    if (!node) return null;
+    if (node.id === id) return { node: node, parent: parent };
+    for (var i = 0; i < node.children.length; i++) {
+      var r = find(id, node.children[i], node);
+      if (r) return r;
+    }
+    return null;
+  }
+
+  // collect actionable leaves that aren't done, with their path
+  function collectDo(node, path, out) {
+    node = node || root; out = out || []; path = path || [];
+    if (!node) return out;
+    var here = path.concat(node.text ? [node.text] : []);
+    var isLeaf = node.children.length === 0;
+    if (node.actionable && !node.done) {
+      out.push({ id: node.id, text: node.text, path: path });
+    }
+    for (var i = 0; i < node.children.length; i++) collectDo(node.children[i], here, out);
+    return out;
+  }
+
+  // ---------- rendering ----------
+  var treeView = document.getElementById("view-tree");
+  var doView = document.getElementById("view-do");
+  var tabs = document.getElementById("tabs");
+  var footer = document.getElementById("footer");
+  var doCountEl = document.getElementById("doCount");
+
+  function render() {
+    if (!root) { renderSetup(); tabs.style.display = "none"; footer.style.display = "none"; return; }
+    tabs.style.display = "flex";
+    footer.style.display = "flex";
+    renderTree();
+    renderDo();
+  }
+
+  function renderSetup() {
+    treeView.innerHTML =
+      '<div class="setup">' +
+        '<div class="lead">What&rsquo;s the one big thing you&rsquo;re trying to get done?</div>' +
+        '<div class="hint">Name the whole goal, not a piece of it. Everything else grows out of this.</div>' +
+        '<input class="field" id="rootField" placeholder="Get the apartment organized" autocomplete="off">' +
+        '<button class="btn btn-primary" id="rootGo">Plant it</button>' +
+      '</div>';
+    var field = document.getElementById("rootField");
+    var go = document.getElementById("rootGo");
+    field.focus();
+    function plant() {
+      var v = field.value.trim();
+      if (!v) { field.focus(); return; }
+      root = makeNode(v);
+      save(); render();
+    }
+    go.addEventListener("click", plant);
+    field.addEventListener("keydown", function (e) { if (e.key === "Enter") plant(); });
+  }
+
+  function nodeQuestion(node, isRoot) {
+    // The interrogation prompt shown above children area
+    return isRoot ? "What&rsquo;s blocking this?" : "What&rsquo;s blocking this?";
+  }
+
+  function renderTree() {
+    if (editing && !find(editing)) editing = null;
+    var html = renderNode(root, true, []);
+    treeView.innerHTML = html;
+    wireTree();
+    if (editing) {
+      var inp = treeView.querySelector('[data-edit="' + editing + '"]');
+      if (inp) { inp.focus(); placeCaretEnd(inp); }
+    }
+  }
+
+  function renderNode(node, isRoot, path) {
+    var rowClass = "node-row" + (isRoot ? " root" : "") +
+      (node.actionable ? " actionable" : "") + (node.done ? " done" : "");
+    var hasKids = node.children.length > 0;
+    var twistClass = "twist" + (hasKids ? (node.collapsed ? " collapsed" : "") : " leaf");
+
+    var labelInner;
+    if (editing === node.id) {
+      labelInner = '<input class="edit-input" data-edit="' + node.id + '" value="' + escapeAttr(node.text) + '">';
+    } else {
+      labelInner = '<span class="label" data-editstart="' + node.id + '">' + escapeHtml(node.text) + '</span>';
+    }
+
+    // check box only for non-root
+    var checkEl = isRoot ? '' : '<div class="check" data-check="' + node.id + '"></div>';
+
+    var row =
+      '<div class="' + rowClass + '">' +
+        '<div class="' + twistClass + '" data-twist="' + node.id + '">&#9662;</div>' +
+        checkEl +
+        labelInner +
+        '<div class="node-actions">' +
+          (isRoot ? '' : '<button class="mini" data-flag="' + node.id + '" title="mark do-able">' + (node.actionable ? "&#9733;" : "&#9734;") + '</button>') +
+          '<button class="mini" data-del="' + node.id + '" title="remove">&times;</button>' +
+        '</div>' +
+      '</div>';
+
+    var kids = '';
+    var childClass = "children" + (node.collapsed ? " collapsed" : "");
+    kids += '<div class="' + childClass + '">';
+    for (var i = 0; i < node.children.length; i++) {
+      kids += renderNode(node.children[i], false, path.concat([node.text]));
+    }
+    // add-blocker affordance, phrased as the method's question
+    kids += '<div class="add-blocker" data-add="' + node.id + '">' +
+              '<span class="plus">+</span> ' +
+              (node.children.length === 0
+                ? 'What&rsquo;s blocking this?'
+                : 'Another blocker') +
+            '</div>';
+    kids += '</div>';
+
+    return '<div class="node">' + row + kids + '</div>';
+  }
+
+  function renderDo() {
+    var items = collectDo();
+    doCountEl.textContent = items.length;
+    if (items.length === 0) {
+      doView.innerHTML =
+        '<div class="empty">' +
+          '<div class="big">Nothing tagged do-able yet</div>' +
+          '<div class="small">In the tree, tap the star on any blocker small enough to just&nbsp;do. Those land here as a plain checklist &mdash; the stuff you can actually pick up right now.</div>' +
+        '</div>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var trail = it.path.filter(Boolean).join(" &rsaquo; ");
+      html +=
+        '<div class="do-item" data-doid="' + it.id + '">' +
+          '<div class="check" data-check="' + it.id + '"></div>' +
+          '<div>' +
+            '<div class="do-label">' + escapeHtml(it.text) + '</div>' +
+            (trail ? '<div class="do-path">' + trail + '</div>' : '') +
+          '</div>' +
+        '</div>';
+    }
+    doView.innerHTML = html;
+    var checks = doView.querySelectorAll('[data-check]');
+    for (var j = 0; j < checks.length; j++) {
+      checks[j].addEventListener("click", function () {
+        var id = this.getAttribute("data-check");
+        var r = find(id); if (!r) return;
+        r.node.done = true; save(); render();
+      });
+    }
+  }
+
+  // ---------- interaction wiring ----------
+  function wireTree() {
+    bindAll("[data-twist]", "click", function (id) {
+      var r = find(id); if (!r || r.node.children.length === 0) return;
+      r.node.collapsed = !r.node.collapsed; save(); renderTree();
+    });
+    bindAll("[data-check]", "click", function (id) {
+      var r = find(id); if (!r) return;
+      r.node.done = !r.node.done; save(); render();
+    });
+    bindAll("[data-flag]", "click", function (id) {
+      var r = find(id); if (!r) return;
+      r.node.actionable = !r.node.actionable; save(); render();
+    });
+    bindAll("[data-del]", "click", function (id) {
+      var r = find(id); if (!r) return;
+      if (r.node === root) {
+        if (confirm("Remove the whole tree and start over?")) { root = null; save(); render(); }
+        return;
+      }
+      var label = r.node.text || "this branch";
+      if (r.node.children.length > 0) {
+        if (!confirm('Remove "' + label + '" and everything under it?')) return;
+      }
+      var kids = r.parent.children;
+      for (var i = 0; i < kids.length; i++) if (kids[i].id === id) { kids.splice(i, 1); break; }
+      save(); render();
+    });
+    bindAll("[data-add]", "click", function (id) {
+      var r = find(id); if (!r) return;
+      r.node.collapsed = false;
+      var child = makeNode("");
+      r.node.children.push(child);
+      editing = child.id;
+      save(); renderTree();
+    });
+    bindAll("[data-editstart]", "click", function (id) {
+      editing = id; renderTree();
+    });
+
+    // edit inputs
+    var inputs = treeView.querySelectorAll(".edit-input");
+    for (var i = 0; i < inputs.length; i++) {
+      var inp = inputs[i];
+      inp.addEventListener("blur", commitEdit);
+      inp.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); this.blur(); }
+        if (e.key === "Escape") { editing = null; renderTree(); }
+      });
+    }
+  }
+
+  function commitEdit(e) {
+    var inp = e.target;
+    var id = inp.getAttribute("data-edit");
+    var r = find(id); if (!r) { editing = null; return; }
+    var v = inp.value.trim();
+    if (!v && r.node.children.length === 0 && r.node !== root) {
+      // empty brand-new leaf: drop it
+      var kids = r.parent.children;
+      for (var i = 0; i < kids.length; i++) if (kids[i].id === id) { kids.splice(i, 1); break; }
+    } else {
+      r.node.text = v || r.node.text;
+    }
+    editing = null; save(); render();
+  }
+
+  function bindAll(sel, ev, fn) {
+    var nodes = treeView.querySelectorAll(sel);
+    var attr = sel.match(/\[([^\]]+)\]/)[1];
+    for (var k = 0; k < nodes.length; k++) {
+      nodes[k].addEventListener(ev, function (e) {
+        e.stopPropagation();
+        fn(this.getAttribute(attr));
+      });
+    }
+  }
+
+  // ---------- tabs ----------
+  var tabBtns = document.querySelectorAll(".tab");
+  for (var t = 0; t < tabBtns.length; t++) {
+    tabBtns[t].addEventListener("click", function () {
+      var v = this.getAttribute("data-view");
+      for (var i = 0; i < tabBtns.length; i++) tabBtns[i].classList.remove("active");
+      this.classList.add("active");
+      document.getElementById("view-tree").classList.toggle("active", v === "tree");
+      document.getElementById("view-do").classList.toggle("active", v === "do");
+    });
+  }
+
+  document.getElementById("resetBtn").addEventListener("click", function () {
+    if (confirm("Clear everything and start a new tree?")) { root = null; save(); render(); }
+  });
+
+  // ---------- helpers ----------
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function escapeAttr(s) { return escapeHtml(s); }
+  function placeCaretEnd(inp) {
+    var val = inp.value; inp.value = ""; inp.value = val;
+  }
+
+  // ---------- go ----------
+  load();
+  render();
+})();
+</script>
+</body>
+</html>
