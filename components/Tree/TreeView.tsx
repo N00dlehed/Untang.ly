@@ -49,23 +49,28 @@ export function TreeView({ root, tags, cosmetics, onTapNode }: TreeViewProps) {
               return (
                 <g
                   key={id}
-                  className="node-g node-enter"
+                  className="node-g"
                   data-node-id={id}
                   style={{ transform: `translate(${p.x}px,${p.y}px)` }}
                 >
-                  {isRoot ? (
-                    <Plaque text={p.node.text} />
-                  ) : p.isLeaf ? (
-                    <LeafVisual
-                      id={id}
-                      actionable={p.node.actionable}
-                      tagIds={p.node.tags}
-                      tags={tags}
-                      season={cosmetics.season}
-                    />
-                  ) : (
-                    <JointVisual />
-                  )}
+                  {/* entrance pop lives on a child with no inline transform of its own — a CSS
+                      animation's keyframe value for a property permanently wins over an inline
+                      style for that same property, so position and entrance can't share a node */}
+                  <g className="node-enter">
+                    {isRoot ? (
+                      <Plaque text={p.node.text} />
+                    ) : p.isLeaf ? (
+                      <LeafVisual
+                        id={id}
+                        actionable={p.node.actionable}
+                        tagIds={p.node.tags}
+                        tags={tags}
+                        season={cosmetics.season}
+                      />
+                    ) : (
+                      <JointVisual />
+                    )}
+                  </g>
                 </g>
               );
             })}
